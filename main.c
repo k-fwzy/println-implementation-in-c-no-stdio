@@ -5,7 +5,8 @@
 
 typedef enum { T_INT, T_UINT,
                 T_ILL, T_ULL,
-                T_D, T_STR, T_PTR } Tag;
+                T_D, T_STR, 
+                    T_PTR } Tag;
 typedef struct { Tag tag;
                 union { long long ill;
                         unsigned long long ull;
@@ -15,32 +16,38 @@ typedef struct { Tag tag;
 static Box
 Box_int(
     int x
-){ return (Box){ T_INT, .val.ill = x }; }
+){ return (Box){ .tag = T_INT,
+                    .val.ill = x }; }
 static Box
 Box_ill(
     long long x
-){ return (Box){ T_ILL, .val.ill = x }; }
+){ return (Box){ .tag = T_ILL,
+                    .val.ill = x }; }
 static Box
 Box_uint(
     unsigned x
-){ return (Box){ T_UINT, .val.ull = x }; }
+){ return (Box){ .tag = T_UINT,
+                    .val.ull = x }; }
 static Box
 Box_ull(
     unsigned long long x
-){ return (Box){ T_ULL, .val.ull = x }; }
+){ return (Box){ .tag = T_ULL,
+                    .val.ull = x }; }
 static Box
 Box_d(
     double x
-){ return (Box){ T_D, .val.d = x }; }
+){ return (Box){ .tag = T_D,
+                    .val.d = x }; }
 static Box
 Box_str(
     const char* x
-){ return (Box){ T_STR, .val.str = x }; }
+){ return (Box){ .tag = T_STR,
+                    .val.str = x }; }
 static Box
 Box_ptr(
     const void* x
-){ return (Box){ T_PTR, .val.ptr = x }; }
-
+){ return (Box){ .tag = T_PTR,
+                    .val.ptr = x }; }
 #define BOX(x) _Generic((x),        \
     char                : Box_int,  \
     short               : Box_int,  \
@@ -59,42 +66,42 @@ Box_ptr(
     default             : Box_ptr   \
 )(x)
 #define GET(_1,_2,_3,_4,_5,_6,_7,_8,NAME,...) NAME
-#define MAP1(f,a) f(a)
-#define MAP2(f,a,b) f(a),\
-                    f(b)
-#define MAP3(f,a,b,c) f(a),\
-                        f(b),\
-                        f(c)
-#define MAP4(f,a,b,c,d) f(a),\
-                        f(b),\
-                        f(c),\
-                        f(d)
-#define MAP5(f,a,b,c,d,e) f(a),\
-                            f(b),\
-                            f(c),\
-                            f(d),\
-                            f(e)
-#define MAP6(f,a,b,c,d,e,g) f(a),\
-                            f(b),\
-                            f(c),\
-                            f(d),\
-                            f(e),\
-                            f(g)
-#define MAP7(f,a,b,c,d,e,g,h) f(a),\
-                                f(b),\
-                                f(c),\
-                                f(d),\
-                                f(e),\
-                                f(g),\
-                                f(h)
-#define MAP8(f,a,b,c,d,e,g,h,i) f(a),\
-                                f(b),\
-                                f(c),\
-                                f(d),\
-                                f(e),\
-                                f(g),\
-                                f(h),\
-                                f(i)
+#define MAP1(f,_1) f(_1)
+#define MAP2(f,_1,_2) f(_1),\
+                    f(_2)
+#define MAP3(f,_1,_2,_3) f(_1),\
+                            f(_2),\
+                            f(_3)
+#define MAP4(f,_1,_2,_3,_4) f(_1),\
+                            f(_2),\
+                            f(_3),\
+                            f(_4)
+#define MAP5(f,_1,_2,_3,_4,_5) f(_1),\
+                                f(_2),\
+                                f(_3),\
+                                f(_4),\
+                                f(_5)
+#define MAP6(f,_1,_2,_3,_4,_5,_6) f(_1),\
+                                    f(_2),\
+                                    f(_3),\
+                                    f(_4),\
+                                    f(_5),\
+                                    f(_6)
+#define MAP7(f,_1,_2,_3,_4,_5,_6,_7) f(_1),\
+                                        f(_2),\
+                                        f(_3),\
+                                        f(_4),\
+                                        f(_5),\
+                                        f(_6),\
+                                        f(_6)
+#define MAP8(f,_1,_2,_3,_4,_5,_6,_7,_8) f(_1),\
+                                        f(_2),\
+                                        f(_3),\
+                                        f(_4),\
+                                        f(_5),\
+                                        f(_6),\
+                                        f(_6),\
+                                        f(_8)
 #define MAP(f,...) GET(__VA_ARGS__, \
                             MAP8,   \
                             MAP7,   \
@@ -111,13 +118,14 @@ constexpr unsigned short
     bufsize = 1024;
 typedef struct { char buf[bufsize];
                 unsigned int cursor,
-                    total_printed; } Buffer;
+                        total_printed;
+                int fd; } Buffer;
 static void
 Buffer_flush(
     Buffer* pbuf
 ){
     if(pbuf->cursor > 0){
-        write(1, //stdout
+        write( pbuf->fd,
             pbuf->buf,
             pbuf->cursor);
         pbuf->total_printed += pbuf->cursor;
@@ -267,7 +275,8 @@ Buffer_emitFloat(
             digit = 9;
         if(digit < 0)
             digit = 0;
-        Buffer_emitChar(pbuf, (char)('0' + digit));
+        Buffer_emitChar(pbuf,
+                (char)('0' + digit));
         f -= (double)digit;
     }
 }
@@ -275,44 +284,63 @@ Buffer_emitFloat(
 static void
 Buffer_emitBox(
     Buffer* pbuf,
-    const Box* b,
+    const Box* box,
     int base,
     int upper,
-    int afterpoint
+    int afterpoint,
+    const char* prefix
 ){
-    switch(b->tag){
+    switch(box->tag){
         case T_INT: case T_ILL:
+            if(prefix)
+                Buffer_emitStr(pbuf,
+                                prefix);
             Buffer_emitSigned(pbuf,
-                                b->val
+                                box->val
                                   .ill,
                             base,
                             upper);
             break;
         case T_UINT: case T_ULL:
+            if(prefix)
+                Buffer_emitStr(pbuf,
+                                prefix);
             Buffer_emitUnsigned(pbuf,
-                                b->val
+                                box->val
                                   .ull,
                             (unsigned)base,
                                 upper);
             break;
         case T_D: Buffer_emitFloat(pbuf,
-                                    b->val
+                                    box->val
                                       .d,
                                     afterpoint);
             break;
-        case T_STR: Buffer_emitStr(pbuf,
-                                    b->val
-                                      .str);
-            break;
-        case T_PTR:
-            if(b->val.ptr == NULL ||
-                    b->val.ptr == nullptr){
-                Buffer_emitStr(pbuf, "((null))");
+        case T_STR:
+            if(prefix || base != 10){
+                Buffer_emitStr(pbuf,
+                                "((bad type))");
                 break;
             }
+
+            Buffer_emitStr(pbuf,
+                            box->val
+                                .str);
+            break;
+        case T_PTR:
+            if(box->val.ptr == NULL ||
+                    box->val.ptr == nullptr){
+                Buffer_emitStr(pbuf,
+                                "((null))");
+                break;
+            }
+
+            if(prefix)
+                Buffer_emitStr(pbuf,
+                                prefix);
             Buffer_emitUnsigned(pbuf,
-                                (uintptr_t)b->val
-                                             .ull,
+                                (uintptr_t)box->val
+                                                .ull,
                                 16, 0);
             break;
     }
@@ -331,6 +359,11 @@ Error(
 typedef struct { int base,
                     upper,
                     afterpoint;
+                struct { int num;
+                            enum { Left,
+                                    Right,
+                                    CenterAlign } direction;
+                        char c; } pad;
                 char* prefix; } Spec;
 static int
 parseSpec(
@@ -345,6 +378,10 @@ parseSpec(
     s->prefix = nullptr;
     s->upper = 0;
 
+    s->pad.num = 0;
+    s->pad.direction = Left;
+    s->pad.c = 0;
+
     if(fmt[i] == '}'){
         *cursor = i + 1;
         return 0;
@@ -355,13 +392,15 @@ parseSpec(
     i += 1;
 
     {
-        int seen_hash = 0,
-            seen_prec = 0;
+        uint8_t seen_hash = 0,
+            seen_prec = 0,
+            seen_pad = 0;
         char fmt_char = 0;
         while(fmt[i] &&
                 fmt[i] != '}')
         {
             char c = fmt[i];
+
             if(c == '#' &&
                 !seen_hash &&
                 !fmt_char)
@@ -393,35 +432,76 @@ parseSpec(
                 continue;
             }
 
+            /** TODO: FINISH the padding formatting*/
+            if((fmt[i + 1] == '^' ||
+                fmt[i + 1] == '>' ||
+                fmt[i + 1] == '<') &&
+                    !seen_prec)
+            {
+                seen_pad = 1;
+                switch(c){
+                    case '^':
+                        s->pad
+                          .direction = CenterAlign;
+                        break;
+                    case '<':
+                        s->pad
+                          .direction = Left;
+                        break;
+                    case '>':
+                        s->pad
+                          .direction = Right;
+                        break;
+                }
+                i += 2;
+                if(fmt[i] != ':')
+                    s->pad.c = fmt[i];
+
+                if(fmt[i] < '0' ||
+                        fmt[i] > '9')
+                    goto bad;
+                int pad = 0;
+                while(fmt[i] >= '0' &&
+                        fmt[i] <= '9')
+                {
+                    pad = pad * 10 + (fmt[i] - '0');
+                    i += 1;
+                }
+                s->pad
+                  .num = pad;
+                continue;
+            }
+
             if(fmt_char)
                 goto bad;
 
             switch(c){
                 case 'b':
-                    s->base = 2; 
-                    fmt_char = c; 
+                    s->base = 2; fmt_char = c;
                     i += 1; break;
-                case 'o': 
-                    s->base = 8;
-                    fmt_char = c;
+                case 'o':
+                    s->base = 8; fmt_char = c;
                     i += 1; break;
                 case 'x':
-                    s->base = 16;
-                    fmt_char = c;
+                    s->base = 16; fmt_char = c;
                     i += 1; break;
                 case 'X':
                     s->base = 16; s->upper = 1;
-                    fmt_char = c;
+                        fmt_char = c;
                     i += 1; break;
                 case 'p':
-                    s->base = 16;
-                    fmt_char = c;
+                    s->base = 16; fmt_char = c;
                     i += 1; break;
-                default: 
+                default:
                     goto bad;
             }
         }
 
+        if(!seen_hash &&
+                !seen_pad &&
+                !seen_prec &&
+                !fmt_char)
+            goto bad;
         if(fmt[i] != '}')
             goto bad;
 
@@ -437,7 +517,7 @@ parseSpec(
                             break;
                 case 'b': s->prefix = "0b";
                             break;
-                default: 
+                default:
                     break;
             }
         }
@@ -448,17 +528,19 @@ parseSpec(
 
     bad:
         i = *cursor;
-        while(fmt[i] && 
+        while(fmt[i] &&
                 fmt[i] != '}')
             i += 1;
-        if(fmt[i] == '}') 
+        if(fmt[i] == '}')
             i += 1;
         *cursor = i;
         return -1;
 }
 
-int
-printlnf_impl(
+static int
+vprint_f_impl(
+    int fd,
+    int with_new_line,
     const char* fmt,
     size_t argc,
     Box* argv
@@ -466,10 +548,14 @@ printlnf_impl(
     if(!fmt)
         return -1;
 
-    Buffer buf = {0};
+    Buffer buf;
+        buf.cursor = 0;
+        buf.total_printed = 0;
+        buf.fd = fd;
+
     size_t cursor = 0,
-        next = 0,
-        placeholders = 0;
+            next = 0,
+            placeholders = 0;
     int errs = 0;
 
     while(fmt[cursor]){
@@ -493,15 +579,14 @@ printlnf_impl(
             }
             placeholders += 1;
 
-            if(spec.prefix)
-                Buffer_emitStr(&buf,
-                                spec.prefix);
+            /**  TODO: padding format specifiers */
             if(next < argc){
                 Buffer_emitBox(&buf,
                             &argv[next++],
                             spec.base,
                             spec.upper,
-                        spec.afterpoint);
+                        spec.afterpoint,
+                            spec.prefix);
             }else{
                 Buffer_emitStr(&buf,
                             "((missing))");
@@ -524,42 +609,66 @@ printlnf_impl(
     }
 
     if(next < argc){
-        Buffer_emitChar(&buf, '\n');
-        Buffer_flush(&buf);
-        errs += Error("printlnf: extra argument(s) ignored\n");
+        Buffer_emitChar(&buf,
+                        '\n');
+        errs += Error("extra argument(s) ignored\n");
         return -1;
     }
 
-    Buffer_emitChar(&buf, '\n');
+    if(with_new_line)
+        Buffer_emitChar(&buf, '\n');
     Buffer_flush(&buf);
     return errs
             ? -1
             : (int)buf.total_printed;
 }
 
-#define println(str)\
-    printlnf_impl((str), 0, NULL);
-#define printlnf(fmt, ...)                                                  \
-    printlnf_impl((fmt),                                                    \
-                    countof((Box[]){ __VA_OPT__(MAP(BOX, __VA_ARGS__)) }),  \
-                    (Box[]){ __VA_OPT__(MAP(BOX, __VA_ARGS__)) });
-
+enum { wo_newline,
+        w_newline };
+int
+print_f_impl(
+    const char* fmt,
+    size_t argc,
+    Box* argv
+){ return vprint_f_impl(STDOUT_FILENO,
+                        wo_newline,
+                        fmt,
+                        argc,
+                        argv); }
+int
+println_f_impl(
+    const char* fmt,
+    size_t argc,
+    Box* argv
+){ return vprint_f_impl(STDOUT_FILENO,
+                        w_newline,
+                        fmt,
+                        argc,
+                        argv); }
+#define print(str) \
+    print_f_impl((str), 0, nullptr)
+#define print_f(fmt, ...)                                       \
+    print_f_impl((fmt),                                         \
+                countof((Box[]){ __VA_OPT__(MAP(BOX,            \
+                                            __VA_ARGS__)) }),   \
+                (Box[]){ __VA_OPT__(MAP(BOX,                    \
+                                    __VA_ARGS__)) });
+#define println(str) \
+    println_f_impl((str), 0, nullptr);
+#define println_f(fmt, ...)                                     \
+    println_f_impl((fmt),                                       \
+                countof((Box[]){ __VA_OPT__(MAP(BOX,            \
+                                            __VA_ARGS__)) }),   \
+                (Box[]){ __VA_OPT__(MAP(BOX,                    \
+                                    __VA_ARGS__)) });
 int
 main(
     void
 ){
-    const char* msg = "hello world";
-    printlnf("{} {{ {:#x} }}\n {:.4} \n\t{}", msg, 58, 3.1415);
-    println("we are charlie kirk");
+    println_f("{}", "is this the real life");
+    println("is this just fantasy");
+    print("caught in a landslide\n");
+    print_f("{}\n", "no escape from reality");
 
-    printlnf("{} {:#x} {:.2}", 21, 20, 12.0);
-    printlnf("hello {}", nullptr);
-    printlnf("{:what}", 32);
-    printlnf("{:whae}, {}", "message", 30);
-    printlnf("{:.x}", 1);
-    printlnf("{:x94}", 64);
-    printlnf("{:.x", 1);
-    printlnf("{}", 1, 2);
-    printlnf("normal text {:a}", "not normal text");
     return 0;
 }
