@@ -4,7 +4,7 @@ usage:
 ```c
     println("hello world"); // standard line print
 
-    print_f("hello {}", "world");
+    print_f("hello {}\n", "world");
     println_f("9 + 10 = {}", 21); // formatted line print
 
     int* block = malloc(sizeof(int));
