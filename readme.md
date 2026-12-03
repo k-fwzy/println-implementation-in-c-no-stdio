@@ -33,7 +33,8 @@ usage:
 
     // formatted error message example 
     eprintln_f("upload failed for {}: sent {:#x} bytes at {:.1} mb/s",
-               "backup.zip", 4096, 2.5);
+               "backup.zip", 4096, 2.52);
+    // output: upload failed for backup.zip: sent 0x1000 bytes at 2.5 mb/s
 ```
 
 run:
