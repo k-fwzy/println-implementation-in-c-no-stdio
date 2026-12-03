@@ -117,7 +117,7 @@ Box_ptr(
 constexpr unsigned short
     bufsize = 1024;
 typedef struct { char buf[bufsize];
-                unsigned int cursor,
+                unsigned cursor,
                         total_printed;
                 int fd; } Buffer;
 static void
@@ -359,7 +359,7 @@ Error(
 typedef struct { int base,
                     upper,
                     afterpoint;
-                struct { int num;
+                struct { unsigned num;
                             enum { Left,
                                     Right,
                                     CenterAlign } direction;
@@ -419,6 +419,7 @@ parseSpec(
                 if(fmt[i] < '0' ||
                         fmt[i] > '9')
                     goto bad;
+
                 int prec = 0;
                 while(fmt[i] >= '0' &&
                         fmt[i] <= '9')
@@ -539,8 +540,8 @@ parseSpec(
 
 static int
 vprint_f_impl(
-    int fd,
-    int with_new_line,
+    const int fd,
+    const int with_new_line,
     const char* fmt,
     size_t argc,
     Box* argv
@@ -596,16 +597,17 @@ vprint_f_impl(
                     fmt[cursor + 1] == '{')
         {
             Buffer_emitChar(&buf,
-                                '{');
+                            '{');
             cursor += 2;
         }else if(fmt[cursor] == '}' &&
                 fmt[cursor + 1] == '}')
         {
             Buffer_emitChar(&buf,
-                                '}');
+                            '}');
             cursor += 2;
         }else
-            Buffer_emitChar(&buf, fmt[cursor++]);
+            Buffer_emitChar(&buf,
+                        fmt[cursor++]);
     }
 
     if(next < argc){
@@ -616,7 +618,8 @@ vprint_f_impl(
     }
 
     if(with_new_line)
-        Buffer_emitChar(&buf, '\n');
+        Buffer_emitChar(&buf,
+                        '\n');
     Buffer_flush(&buf);
     return errs
             ? -1
@@ -625,50 +628,79 @@ vprint_f_impl(
 
 enum { wo_newline,
         w_newline };
-int
-print_f_impl(
-    const char* fmt,
-    size_t argc,
-    Box* argv
-){ return vprint_f_impl(STDOUT_FILENO,
-                        wo_newline,
-                        fmt,
-                        argc,
-                        argv); }
-int
-println_f_impl(
-    const char* fmt,
-    size_t argc,
-    Box* argv
-){ return vprint_f_impl(STDOUT_FILENO,
-                        w_newline,
-                        fmt,
-                        argc,
-                        argv); }
 #define print(str) \
-    print_f_impl((str), 0, nullptr)
+    vprint_f_impl(STDOUT_FILENO,\
+                    wo_newline, \
+                    (str),      \
+                    0,          \
+                    nullptr);
+#define println(str)            \
+    vprint_f_impl(STDOUT_FILENO,\
+                    w_newline,  \
+                    (str),      \
+                    0,          \
+                    nullptr);
 #define print_f(fmt, ...)                                       \
-    print_f_impl((fmt),                                         \
+    vprint_f_impl(STDOUT_FILENO,                                \
+                    wo_newline,                                 \
+                    (fmt),                                      \
                 countof((Box[]){ __VA_OPT__(MAP(BOX,            \
                                             __VA_ARGS__)) }),   \
                 (Box[]){ __VA_OPT__(MAP(BOX,                    \
                                     __VA_ARGS__)) });
-#define println(str) \
-    println_f_impl((str), 0, nullptr);
 #define println_f(fmt, ...)                                     \
-    println_f_impl((fmt),                                       \
+    vprint_f_impl(STDOUT_FILENO,                                \
+                    w_newline,                                  \
+                    (fmt),                                      \
                 countof((Box[]){ __VA_OPT__(MAP(BOX,            \
                                             __VA_ARGS__)) }),   \
                 (Box[]){ __VA_OPT__(MAP(BOX,                    \
                                     __VA_ARGS__)) });
+#define eprint_f(fmt, ...)                                      \
+    vprint_f_impl(STDERR_FILENO,                                \
+                    wo_newline,                                 \
+                    (fmt),                                      \
+                countof((Box[]){ __VA_OPT__(MAP(BOX,            \
+                                             __VA_ARGS__)) }),  \
+                (Box[]){ __VA_OPT__(MAP(BOX,                    \
+                                    __VA_ARGS__)) });
+#define eprintln_f(fmt, ...)                                    \
+    vprint_f_impl(STDERR_FILENO,                                \
+                    w_newline,                                  \
+                    (fmt),                                      \
+                countof((Box[]){ __VA_OPT__(MAP(BOX,            \
+                                            __VA_ARGS__)) }),   \
+                (Box[]){ __VA_OPT__(MAP(BOX,                    \
+                                    __VA_ARGS__)) });
+
+typedef struct { unsigned id,
+                        age;
+                struct { float amount;
+                    const char* currency; } salary;
+                const char* name; } Employee;
 int
 main(
     void
 ){
-    println_f("{}", "is this the real life");
-    println("is this just fantasy");
-    print("caught in a landslide\n");
-    print_f("{}\n", "no escape from reality");
+    Employee john_doe = { .id = 1,
+                        .age = 31,
+                        .salary = { .amount = 1000.0,
+                                    .currency = "usd" },
+                        .name = "John Doe" };
 
+    println_f("Employee:\n"
+                "\tid: {}\n" 
+                "\tname: {}\n"
+                "\tage: {}\n"
+                "\tsalary: {:.2} {}", 
+                john_doe.id,
+                john_doe.name,
+                john_doe.age,
+                john_doe.salary
+                            .amount,
+                john_doe.salary
+                            .currency);
+    eprintln_f("Err: {}", "only time i feel alive when i taste dick");
+    eprint_f("Err: {}\n", "song by future");
     return 0;
 }
