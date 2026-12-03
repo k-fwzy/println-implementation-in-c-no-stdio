@@ -29,7 +29,11 @@ usage:
     println_f("{ uh oh"); // messed up my formatting
     // output: ((bad spec))
     println_f("{:p}, {:p}", "hello world", (void*)"hello again");
-    //output ((bad type)) <addr>
+    // output ((bad type)) <addr>
+
+    // formatted error message example 
+    eprintln_f("upload failed for {}: sent {:#x} bytes at {:.1} mb/s",
+               "backup.zip", 4096, 2.5);
 ```
 
 run:
